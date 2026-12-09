@@ -211,13 +211,14 @@ describe('DashboardPdvView (Etapa 3 of the QR-code stock-exit evolution)', () =>
     await wrapper.find('[data-cy="pdv-scan-input"]').trigger('keyup.enter')
     await flushPromises()
 
+    await wrapper.find('input[data-payment-method="cash"]').setValue('cash')
     await wrapper.find('[data-cy="pdv-finalize-sale"]').trigger('click')
     await flushPromises()
 
     expect(PdvSaleService.create).toHaveBeenCalledWith(
       expect.objectContaining({
         items: [{ public_code: 'ABCD2345', quantity: 1 }],
-        payment_method: 'pix',
+        payment_method: 'cash',
         customer_name: undefined,
         notes: undefined,
       })

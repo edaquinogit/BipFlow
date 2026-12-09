@@ -97,29 +97,29 @@ const chartOptions = computed(() => ({
   <Card aria-label="Receita no periodo" overflow-hidden>
     <div class="relative z-10 grid gap-4 md:flex md:items-center md:justify-between">
       <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.4em] text-bip-muted">Evolucao de vendas</p>
-        <h3 class="mt-2 text-2xl font-black italic tracking-tighter text-[#05050A]">Receita no periodo</h3>
+        <p class="text-xs font-bold uppercase tracking-[0.12em] text-bip-muted">Evolucao de vendas</p>
+        <h3 class="mt-1 text-xl font-black italic tracking-tighter text-[#05050A]">Receita no periodo</h3>
       </div>
 
       <div class="grid gap-4 sm:grid-flow-col sm:grid-cols-3 sm:text-right">
         <div class="min-w-[120px]">
-          <p class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Pedidos</p>
-          <p class="text-xl font-black text-[#05050A]">{{ ordersCount }}</p>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Pedidos</p>
+          <p class="text-lg font-black text-[#05050A]">{{ ordersCount }}</p>
         </div>
         <div class="min-w-[120px]">
-          <p class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Ticket medio</p>
-          <p class="text-xl font-black text-[#05050A]">{{ formatBRL(averageTicket) }}</p>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Ticket medio</p>
+          <p class="text-lg font-black text-[#05050A]">{{ formatBRL(averageTicket) }}</p>
         </div>
         <div class="min-w-[120px]">
-          <p class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Ticket medio 7D</p>
-          <p class="text-xl font-black text-[#05050A]">{{ formatBRL(ticketMovingAverage.toFixed(2)) }}</p>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Ticket medio 7D</p>
+          <p class="text-lg font-black text-[#05050A]">{{ formatBRL(ticketMovingAverage.toFixed(2)) }}</p>
         </div>
         <template v-if="hasYoyComparison">
           <div class="h-8 w-px bg-[#E5E7EB] md:mx-auto" />
           <div class="min-w-[120px]">
-            <p class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Vs ano anterior</p>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Vs ano anterior</p>
             <p
-              class="text-xl font-black"
+              class="text-lg font-black"
               :class="isPositiveYoyComparison ? 'text-emerald-600' : 'text-[#111827]'"
             >
               {{ isPositiveYoyComparison ? '▲' : '▼' }} {{ Math.abs(Number(comparisonSamePeriodLastYear ?? 0)).toFixed(1) }}%
@@ -134,8 +134,8 @@ const chartOptions = computed(() => ({
         <span class="sr-only">Carregando grafico de receita</span>
       </div>
       <div
-        v-else-if="points.length === 0"
-        class="flex h-64 items-center justify-center text-sm text-bip-muted"
+        v-else-if="ordersCount === 0 || points.length === 0"
+        class="flex h-40 items-center justify-center text-sm text-bip-muted"
       >
         Nenhuma venda registrada neste periodo.
       </div>

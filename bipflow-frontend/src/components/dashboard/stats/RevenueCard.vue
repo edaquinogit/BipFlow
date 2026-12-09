@@ -29,10 +29,10 @@ const accessibleLabel = computed(() => {
 <template>
   <div role="group" :aria-label="accessibleLabel" class="revenue-card-root">
     <div class="relative z-10">
-      <p class="text-[10px] font-black text-rose-100 uppercase tracking-[0.3em] mb-1 opacity-80">
+      <p class="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-rose-100 opacity-80">
         Vendas (30 dias)
       </p>
-      <h3 class="text-4xl font-black text-white italic tracking-tighter transition-all duration-700">
+      <h3 class="text-3xl font-black italic tracking-tighter text-white">
         {{ value }}
       </h3>
       <p v-if="subtitle" class="mt-2 text-xs font-semibold text-rose-100/90" data-cy="revenue-card-subtitle">
@@ -62,27 +62,30 @@ const accessibleLabel = computed(() => {
  */
 .revenue-card-root {
   position: relative;
+  display: flex;
+  align-items: center;
   overflow: hidden;
-  padding: 2rem;
-  border-radius: 2.5rem;
+  min-height: 8rem;
+  padding: 1rem;
+  border-radius: 1rem;
   background: linear-gradient(135deg, #05050a 0%, #5f1235 48%, #111827 100%);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 45px -20px rgba(5, 5, 10, 0.35), 0 25px 50px -12px rgba(17, 24, 39, 0.32);
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 12px 30px -18px rgba(5, 5, 10, 0.55);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   cursor: default;
 }
 
 .revenue-card-root:hover {
-  transform: scale(1.02);
   border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 16px 34px -18px rgba(5, 5, 10, 0.65);
 }
 
 .revenue-icon {
   position: absolute;
   right: -1.5rem;
   bottom: -1.5rem;
-  width: 9rem; /* w-36 */
-  height: 9rem;
+  width: 7rem;
+  height: 7rem;
   color: white;
   opacity: 0.1;
   transition: all 1s ease;

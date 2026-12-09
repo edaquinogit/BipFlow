@@ -3,21 +3,14 @@ import { computed, onMounted, ref } from 'vue';
 import {
   ArrowLeftOnRectangleIcon,
   Bars3Icon,
-  ChartBarIcon,
-  ChatBubbleBottomCenterTextIcon,
-  ChatBubbleLeftRightIcon,
-  Cog6ToothIcon,
-  QrCodeIcon,
-  ReceiptPercentIcon,
-  ShoppingBagIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline';
 import { buildStoreBranding } from '@/composables/useStoreBranding';
-import { DashboardRoutes } from '@/router/dashboard.routes';
 import type { Store } from '@/types/store';
 import DashboardHeaderBranding from './DashboardHeaderBranding.vue';
 import DashboardHeaderStorefrontMenu from './DashboardHeaderStorefrontMenu.vue';
 import DashboardMobileNav from './DashboardMobileNav.vue';
+import { DASHBOARD_NAV_ITEMS } from './dashboardNavigation';
 
 const props = withDefaults(defineProps<{
   userName: string | null
@@ -35,18 +28,9 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
+  'select-store': [storeSlug: string]
   logout: []
 }>();
-
-const NAV_ITEMS = [
-  { label: 'Visao geral', to: { name: DashboardRoutes.Overview }, icon: ChartBarIcon },
-  { label: 'Produtos', to: { name: DashboardRoutes.Products }, icon: ShoppingBagIcon },
-  { label: 'PDV', to: { name: DashboardRoutes.Pdv }, icon: QrCodeIcon },
-  { label: 'Pedidos', to: { name: DashboardRoutes.Orders }, icon: ReceiptPercentIcon },
-  { label: 'Atendimento', to: { name: DashboardRoutes.Support }, icon: ChatBubbleLeftRightIcon },
-  { label: 'Feedbacks', to: { name: DashboardRoutes.Feedback }, icon: ChatBubbleBottomCenterTextIcon },
-  { label: 'Configuracoes', to: { name: DashboardRoutes.Settings }, icon: Cog6ToothIcon },
-];
 
 const isMobileNavOpen = ref(false);
 const isWelcomeVisible = ref(import.meta.env.MODE === 'test');
@@ -97,6 +81,11 @@ const activeBranding = computed(() => buildStoreBranding(props.selectedStore));
 function closeMobileNav(): void {
   isMobileNavOpen.value = false;
 }
+
+function handleMobileStoreSelect(storeSlug: string): void {
+  emit('select-store', storeSlug);
+  closeMobileNav();
+}
 </script>
 
 <template>
@@ -108,7 +97,7 @@ function closeMobileNav(): void {
 
         </div>
 
-        <div class="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end lg:w-auto lg:flex-nowrap lg:gap-2">
+        <div class="flex w-full min-w-0 items-center justify-end gap-2 lg:w-auto lg:flex-nowrap">
           <DashboardHeaderStorefrontMenu
             :storefront-path="storefrontPath"
             :is-ready="isStorefrontLinkReady"
@@ -154,25 +143,16 @@ function closeMobileNav(): void {
         </div>
       </div>
 
-      <nav aria-label="Secoes do dashboard" class="mt-1 hidden items-center gap-0.5 overflow-x-auto pb-0.5 lg:flex">
-        <RouterLink
-          v-for="item in NAV_ITEMS"
-          :key="item.label"
-          :to="item.to"
-          class="shrink-0 flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-bip-muted transition hover:bg-bip-blush/60 hover:text-bip-black"
-          active-class="bg-bip-blush text-bip-rose"
-          exact-active-class="bg-bip-blush text-bip-rose"
-        >
-          <component :is="item.icon" class="h-3.5 w-3.5" />
-          {{ item.label }}
-        </RouterLink>
-      </nav>
     </div>
 
     <DashboardMobileNav
-      :items="NAV_ITEMS"
+      :items="DASHBOARD_NAV_ITEMS"
       :is-open="isMobileNavOpen"
+      :stores="stores"
+      :selected-store="selectedStore"
+      :is-store-loading="isStoreLoading"
       @close="closeMobileNav"
+      @select-store="handleMobileStoreSelect"
       @logout="emit('logout')"
     />
   </header>

@@ -519,6 +519,12 @@ ADMIN_MFA_ENFORCED = get_bool_env("DJANGO_ADMIN_MFA_ENFORCED", False)
 # rows (run `manage.py rotate_totp_encryption_key` first in that case).
 TOTP_ENCRYPTION_KEY = os.environ.get("TOTP_ENCRYPTION_KEY", "").strip()
 
+# Optional Mercado Pago OAuth application settings. The connection endpoints
+# remain unavailable until all three values are configured.
+MERCADOPAGO_CLIENT_ID = os.environ.get("MERCADOPAGO_CLIENT_ID", "").strip()
+MERCADOPAGO_CLIENT_SECRET = os.environ.get("MERCADOPAGO_CLIENT_SECRET", "").strip()
+MERCADOPAGO_REDIRECT_URI = os.environ.get("MERCADOPAGO_REDIRECT_URI", "").strip()
+
 # ðŸ›°ï¸ JWT CONFIGURATION (Token Standards)
 # ------------------------------------------------------------------------------
 SIMPLE_JWT = {

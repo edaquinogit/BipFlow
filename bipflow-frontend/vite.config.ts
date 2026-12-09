@@ -14,6 +14,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [vue()],
+    build: {
+      // ApexCharts is route-lazy-loaded and its largest chunk is about 161 kB gzipped.
+      chunkSizeWarningLimit: 600,
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src')

@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { CameraIcon, EyeIcon, MinusIcon, PlusIcon, QrCodeIcon, TrashIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import {
+  BanknotesIcon,
+  CameraIcon,
+  CheckIcon,
+  CreditCardIcon,
+  EyeIcon,
+  MinusIcon,
+  PlusIcon,
+  QrCodeIcon,
+  TrashIcon,
+  XMarkIcon,
+} from '@heroicons/vue/24/outline';
 import { useCurrentUser } from '@/composables/useCurrentUser';
 import { usePdvCart, type PdvCartAddResult, type PdvCartLine } from '@/composables/usePdvCart';
 import { useStoreSwitchEffect } from '@/composables/useStoreSwitchEffect';
@@ -654,18 +665,41 @@ onBeforeUnmount(() => {
       <section class="rounded-xl border border-[#E5E7EB] bg-white p-6">
         <div class="space-y-4">
           <div class="flex flex-col gap-2">
-            <label class="text-[10px] font-black uppercase tracking-[0.2em] text-bip-muted">
+            <p id="pdv-payment-method-label" class="text-[10px] font-black uppercase tracking-[0.2em] text-bip-muted">
               Forma de pagamento
-            </label>
-            <select
-              v-model="paymentMethod"
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby="pdv-payment-method-label"
               data-cy="pdv-payment-method"
-              class="rounded-xl border border-[#D1D5DB] bg-white px-4 py-3 text-sm"
+              class="grid grid-cols-3 gap-2"
             >
-              <option v-for="method in PDV_PAYMENT_METHODS" :key="method" :value="method">
-                {{ method === 'pix' ? 'Pix' : method === 'card' ? 'Cartão' : 'Dinheiro' }}
-              </option>
-            </select>
+              <label v-for="method in PDV_PAYMENT_METHODS" :key="method" class="cursor-pointer">
+                <input
+                  v-model="paymentMethod"
+                  type="radio"
+                  name="pdv-payment-method"
+                  :value="method"
+                  :data-payment-method="method"
+                  class="peer sr-only"
+                />
+                <span
+                  class="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-2 py-3 text-center text-xs font-bold text-bip-muted transition hover:border-[#9CA3AF] peer-checked:border-[#111827] peer-checked:bg-[#F9FAFB] peer-checked:text-[#111827] peer-focus-visible:ring-2 peer-focus-visible:ring-[#111827] peer-focus-visible:ring-offset-2"
+                >
+                  <span class="flex w-full items-center justify-between">
+                    <component
+                      :is="method === 'pix' ? QrCodeIcon : method === 'card' ? CreditCardIcon : BanknotesIcon"
+                      class="h-5 w-5"
+                      aria-hidden="true"
+                    />
+                    <CheckIcon v-if="paymentMethod === method" class="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>
+                    {{ method === 'pix' ? 'Pix' : method === 'card' ? 'Cartão' : 'Dinheiro' }}
+                  </span>
+                </span>
+              </label>
+            </div>
           </div>
 
           <div class="flex flex-col gap-2">

@@ -71,8 +71,8 @@ const chartOptions = computed(() => ({
   <Card aria-label="Formas de pagamento e status dos pedidos">
     <div class="flex items-center justify-between gap-4">
       <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.4em] text-bip-muted">Formas de pagamento</p>
-        <h3 class="mt-2 text-lg font-black italic tracking-tighter text-[#05050A]">Como vendem</h3>
+        <p class="text-xs font-bold uppercase tracking-[0.12em] text-bip-muted">Formas de pagamento</p>
+        <h3 class="mt-1 text-lg font-black italic tracking-tighter text-[#05050A]">Como vendem</h3>
       </div>
       <CreditCardIcon class="h-6 w-6 text-[#111827]" />
     </div>

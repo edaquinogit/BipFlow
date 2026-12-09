@@ -11,7 +11,7 @@ withDefaults(defineProps<{
 <template>
   <component
     :is="as"
-    class="rounded-card border border-bip-line bg-white p-8 shadow-card"
+    class="rounded-2xl border border-bip-line bg-white p-5 shadow-card"
     :class="overflowHidden ? 'relative overflow-hidden' : ''"
   >
     <slot />

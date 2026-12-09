@@ -1,11 +1,12 @@
 import hashlib
 import json
 import logging
+import secrets
 from datetime import datetime, timedelta
 from datetime import time as time_of_day
 from decimal import Decimal
 from typing import NamedTuple, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -15,12 +16,13 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.db.models.deletion import ProtectedError
 from django.db.models.functions import TruncDate
+from django.http import HttpResponseRedirect
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
@@ -49,6 +51,11 @@ from .mfa import (
     read_mfa_challenge_payload,
     verify_totp_code,
 )
+from .mercadopago import (
+    MercadoPagoAPIError,
+    MercadoPagoClient,
+    build_oauth_challenge,
+)
 from .models import (
     BotConversation,
     BotMessage,
@@ -58,6 +65,8 @@ from .models import (
     DeliveryRegion,
     LabelSettings,
     LoginAttempt,
+    MercadoPagoConnection,
+    MercadoPagoOAuthState,
     MerchantProfile,
     MFABackupCode,
     PaymentStatusEvent,
@@ -163,6 +172,28 @@ from .throttling import (
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+MERCADOPAGO_OAUTH_STATE_TTL_SECONDS = 600
+
+
+def mercadopago_oauth_is_configured() -> bool:
+    client_id = settings.MERCADOPAGO_CLIENT_ID
+    client_secret = settings.MERCADOPAGO_CLIENT_SECRET
+    redirect_uri = settings.MERCADOPAGO_REDIRECT_URI
+    if not client_id or not client_secret or not redirect_uri:
+        return False
+
+    try:
+        redirect = urlparse(redirect_uri)
+        hostname = redirect.hostname
+    except ValueError:
+        return False
+
+    local_http = settings.DEBUG and hostname in {"localhost", "127.0.0.1"}
+    return bool(
+        redirect.netloc
+        and hostname
+        and (redirect.scheme == "https" or local_http)
+    )
 
 
 def _store_settings_snapshot(store: Store) -> StoreSettings:
@@ -2068,6 +2099,207 @@ class StoreCommerceSettingsView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+def can_manage_mercadopago_connection(user, store: Store) -> bool:
+    """Only the store owner or platform staff may link its payout account."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_staff or user.is_superuser:
+        return True
+    return store.owner_id == user.id or StoreMembership.objects.filter(
+        store=store,
+        user=user,
+        role=StoreMembership.ROLE_OWNER,
+    ).exists()
+
+
+class MercadoPagoConnectionView(APIView):
+    """Expose safe connection status and begin owner-authorized OAuth."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        store = resolve_request_store(request)
+        if not can_read_storefront_dashboard_store(request, store):
+            return permission_denied_error(
+                "Voce nao possui permissao para acessar esta loja."
+            )
+
+        connection = MercadoPagoConnection.objects.filter(store=store).first()
+        return Response(
+            {
+                "configured": mercadopago_oauth_is_configured(),
+                "connected": connection is not None,
+                "expires_at": connection.expires_at if connection else None,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request, *args, **kwargs):
+        store = resolve_request_store(request)
+        if not can_manage_mercadopago_connection(request.user, store):
+            return permission_denied_error(
+                "Somente o proprietario da loja pode conectar a conta de recebimento."
+            )
+
+        client_id = settings.MERCADOPAGO_CLIENT_ID
+        redirect_uri = settings.MERCADOPAGO_REDIRECT_URI
+        if not mercadopago_oauth_is_configured():
+            return Response(
+                {
+                    "code": "mercadopago_oauth_not_configured",
+                    "detail": "A conexao Mercado Pago ainda nao esta configurada.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        state = secrets.token_urlsafe(32)
+        challenge = build_oauth_challenge(
+            client_id=client_id,
+            redirect_uri=redirect_uri,
+            state=state,
+        )
+        now = timezone.now()
+        MercadoPagoOAuthState.objects.filter(expires_at__lte=now).delete()
+        state_record = MercadoPagoOAuthState(
+            store=store,
+            requested_by=request.user,
+            state_digest=hashlib.sha256(state.encode("utf-8")).hexdigest(),
+            expires_at=now
+            + timedelta(seconds=MERCADOPAGO_OAUTH_STATE_TTL_SECONDS),
+        )
+        state_record.set_code_verifier(challenge.code_verifier)
+        state_record.save()
+
+        return Response(
+            {
+                "authorization_url": challenge.authorization_url,
+                "expires_in": MERCADOPAGO_OAUTH_STATE_TTL_SECONDS,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class MercadoPagoOAuthCallbackView(APIView):
+    """Consume the one-use OAuth state and persist encrypted seller tokens."""
+
+    permission_classes = [AllowAny]
+
+    @staticmethod
+    def _redirect(result: str) -> HttpResponseRedirect:
+        return HttpResponseRedirect(
+            f"{settings.FRONTEND_BASE_URL}/dashboard/configuracoes"
+            f"?mercadopago={result}"
+        )
+
+    def get(self, request, *args, **kwargs):
+        state = str(request.query_params.get("state", "")).strip()
+        if not state:
+            return self._redirect("invalid_state")
+
+        now = timezone.now()
+        with transaction.atomic():
+            state_record = (
+                MercadoPagoOAuthState.objects.select_for_update()
+                .select_related("store", "requested_by")
+                .filter(
+                    state_digest=hashlib.sha256(state.encode("utf-8")).hexdigest(),
+                    expires_at__gt=now,
+                )
+                .first()
+            )
+            if state_record is None:
+                return self._redirect("invalid_state")
+
+            store = state_record.store
+            user = state_record.requested_by
+            try:
+                code_verifier = state_record.get_code_verifier()
+            except ValueError:
+                state_record.delete()
+                logger.error(
+                    "mercadopago.oauth_state_decryption_failed",
+                    extra={"store_id": store.id, "user_id": user.id},
+                )
+                return self._redirect("connection_failed")
+            state_record.delete()
+
+        if request.query_params.get("error"):
+            return self._redirect("authorization_cancelled")
+        code = str(request.query_params.get("code", "")).strip()
+        if not code:
+            return self._redirect("invalid_callback")
+        if not store.is_active or not user.is_active:
+            return self._redirect("account_unavailable")
+        if not can_manage_mercadopago_connection(user, store):
+            return self._redirect("owner_authorization_required")
+        if not mercadopago_oauth_is_configured():
+            return self._redirect("connection_not_configured")
+
+        client = MercadoPagoClient(
+            client_id=settings.MERCADOPAGO_CLIENT_ID,
+            client_secret=settings.MERCADOPAGO_CLIENT_SECRET,
+        )
+        try:
+            token_data = client.exchange_authorization_code(
+                code=code,
+                redirect_uri=settings.MERCADOPAGO_REDIRECT_URI,
+                code_verifier=code_verifier,
+            )
+        except MercadoPagoAPIError as error:
+            logger.warning(
+                "mercadopago.oauth_exchange_failed",
+                extra={
+                    "store_id": store.id,
+                    "user_id": user.id,
+                    "provider_status": error.status_code,
+                    "provider_code": error.provider_code,
+                },
+            )
+            return self._redirect("connection_failed")
+
+        access_token = token_data.get("access_token")
+        refresh_token = token_data.get("refresh_token")
+        provider_user_id = token_data.get("user_id")
+        try:
+            expires_in = int(token_data.get("expires_in", 0))
+        except (TypeError, ValueError):
+            expires_in = 0
+        if (
+            not isinstance(access_token, str)
+            or not access_token
+            or not isinstance(refresh_token, str)
+            or not refresh_token
+            or provider_user_id is None
+            or expires_in <= 0
+        ):
+            logger.warning(
+                "mercadopago.oauth_response_invalid",
+                extra={"store_id": store.id, "user_id": user.id},
+            )
+            return self._redirect("connection_failed")
+
+        with transaction.atomic():
+            locked_store = Store.objects.select_for_update().get(pk=store.pk)
+            connection = MercadoPagoConnection.objects.filter(
+                store=locked_store
+            ).first()
+            if connection is None:
+                connection = MercadoPagoConnection(store=locked_store)
+            connection.provider_user_id = str(provider_user_id)[:64]
+            connection.expires_at = timezone.now() + timedelta(seconds=expires_in)
+            connection.set_tokens(
+                access_token=access_token,
+                refresh_token=refresh_token,
+            )
+            connection.save()
+
+        logger.info(
+            "mercadopago.oauth_connected",
+            extra={"store_id": store.id, "user_id": user.id},
+        )
+        return self._redirect("connected")
 
 
 class PublicStoreCommerceSettingsView(APIView):

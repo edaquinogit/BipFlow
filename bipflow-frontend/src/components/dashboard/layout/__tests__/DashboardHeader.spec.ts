@@ -77,6 +77,16 @@ describe('DashboardHeader', () => {
     expect(wrapper.emitted('logout')?.[0]).toEqual([])
   })
 
+  it('forwards active-store changes from the mobile menu', async () => {
+    const wrapper = mountHeader()
+
+    await wrapper.find('button[aria-label="Abrir menu de navegacao"]').trigger('click')
+    await wrapper.find('select').setValue('loja-b')
+
+    expect(wrapper.emitted('select-store')?.[0]).toEqual(['loja-b'])
+    expect(wrapper.find('nav[aria-label="Secoes do dashboard (mobile)"]').exists()).toBe(false)
+  })
+
   it('opens the storefront menu with a copyable link and an entry point to the store', async () => {
     const wrapper = mountHeader()
 

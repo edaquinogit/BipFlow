@@ -122,18 +122,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="containerRef" class="relative self-start sm:self-auto">
+  <div ref="containerRef" class="relative">
     <button
       type="button"
-      class="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-bip-rose/20 bg-bip-blush/60 px-3.5 text-[clamp(0.7rem,0.65rem+0.2vw,0.8rem)] font-black uppercase tracking-[0.16em] text-bip-rose transition-all duration-200 hover:-translate-y-0.5 hover:border-bip-rose/40 hover:bg-bip-blush focus:outline-none focus:ring-2 focus:ring-bip-blush active:translate-y-0 active:scale-[0.98] lg:h-10 lg:px-3"
+      class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-bip-line bg-white px-3 text-sm font-semibold text-bip-black transition-colors hover:bg-bip-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bip-black focus-visible:ring-offset-2 active:bg-bip-blush"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
       :title="isReady ? 'Ver vitrine' : 'Carregando loja'"
       :disabled="!isReady"
-      :class="{ 'cursor-not-allowed opacity-55 hover:translate-y-0': !isReady }"
+      :class="{ 'cursor-not-allowed opacity-55': !isReady }"
       @click="toggleMenu"
     >
-      <ArrowTopRightOnSquareIcon class="h-4 w-4" />
+      <ArrowTopRightOnSquareIcon class="h-4 w-4" aria-hidden="true" />
       Ver vitrine
     </button>
 
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
       v-if="isOpen"
       role="dialog"
       aria-label="Compartilhar vitrine"
-      class="absolute left-0 top-[calc(100%+0.5rem)] z-20 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-bip-line bg-white shadow-lg sm:left-auto sm:right-0"
+      class="absolute right-0 top-[calc(100%+0.5rem)] z-20 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-bip-line bg-white shadow-lg"
     >
       <div class="p-3">
         <p class="text-3xs font-black uppercase tracking-[0.2em] text-bip-muted">
