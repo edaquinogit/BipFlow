@@ -105,14 +105,17 @@ const updatedAtLabel = computed(() => {
   <section aria-label="Analise de vendas da loja">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.4em] text-bip-muted">Analise de vendas</p>
+        <p class="text-xs font-bold uppercase tracking-[0.12em] text-bip-muted">Analise de vendas</p>
         <h2 class="mt-1 text-xl font-black italic tracking-tighter text-[#05050A]">Performance da loja</h2>
       </div>
 
       <div class="flex min-w-0 items-center gap-2 sm:gap-3">
         <span
           v-if="updatedAtLabel"
-          class="hidden shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-bip-muted sm:inline"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          class="sr-only shrink-0 whitespace-nowrap text-[10px] font-bold uppercase tracking-widest text-bip-muted sm:not-sr-only"
         >
           {{ updatedAtLabel }}
         </span>
@@ -134,10 +137,11 @@ const updatedAtLabel = computed(() => {
         </div>
         <button
           type="button"
+          aria-label="Exportar analise em CSV"
           class="flex shrink-0 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-bip-muted transition-colors hover:text-[#05050A]"
           @click="emit('export')"
         >
-          <ArrowDownTrayIcon class="h-3.5 w-3.5" />
+          <ArrowDownTrayIcon class="h-3.5 w-3.5" aria-hidden="true" />
           CSV
         </button>
       </div>

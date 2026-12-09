@@ -37,8 +37,8 @@ const progressFor = (revenue: string): number => {
   <Card aria-label="Vendas por canal: loja fisica ou virtual">
     <div class="flex items-center justify-between gap-4">
       <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.4em] text-bip-muted">Por onde vendem</p>
-        <h3 class="mt-2 text-lg font-black italic tracking-tighter text-[#05050A]">Canal de venda</h3>
+        <p class="text-xs font-bold uppercase tracking-[0.12em] text-bip-muted">Por onde vendem</p>
+        <h3 class="mt-1 text-lg font-black italic tracking-tighter text-[#05050A]">Canal de venda</h3>
       </div>
       <QrCodeIcon class="h-6 w-6 text-[#111827]" />
     </div>

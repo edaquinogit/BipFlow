@@ -32,6 +32,7 @@ const isStockAlertDrawerOpen = ref(false);
 
 const salesSummary = ref<SaleOrderSummary | null>(null);
 const isSalesSummaryLoading = ref(false);
+const salesSummaryError = ref<string | null>(null);
 
 const salesAnalyticsPeriod = ref<SaleOrderTimeseriesPeriod | 'custom'>('30d');
 const salesAnalyticsCustomRange = ref<SaleOrderDateRange | null>(null);
@@ -62,6 +63,7 @@ function buildRevenueSubtitle(summary: SaleOrderSummary): string {
 
 const fetchSalesSummary = async (): Promise<void> => {
   isSalesSummaryLoading.value = true;
+  salesSummaryError.value = null;
 
   try {
     salesSummary.value = await salesService.summary('30d');
@@ -72,7 +74,10 @@ const fetchSalesSummary = async (): Promise<void> => {
   } catch (error: unknown) {
     Logger.warn('Failed to fetch dashboard sales summary', buildErrorContext(error as ApplicationError));
     salesSummary.value = null;
+    salesRevenueDisplay.value = '—';
+    salesRevenueComparison.value = null;
     salesRevenueSubtitle.value = null;
+    salesSummaryError.value = 'Nao foi possivel carregar os indicadores de vendas agora.';
   } finally {
     isSalesSummaryLoading.value = false;
   }
@@ -143,7 +148,10 @@ const handleRefreshSalesAnalytics = (): void => {
 const refreshOverview = (): void => {
   void fetchData();
   void fetchSalesSummary();
-  void fetchSalesAnalytics(salesAnalyticsPeriod.value as SaleOrderTimeseriesPeriod);
+  const query = resolveSalesAnalyticsQuery();
+  if (query) {
+    void fetchSalesAnalytics(query);
+  }
 };
 
 onMounted(refreshOverview);
@@ -154,12 +162,20 @@ useStoreSwitchEffect(refreshOverview);
 </script>
 
 <template>
-  <div class="space-y-16">
+  <div class="space-y-8">
+    <header>
+      <h1 class="text-2xl font-black tracking-tight text-bip-black sm:text-3xl">Visao geral</h1>
+      <p class="mt-2 max-w-2xl text-sm leading-6 text-bip-muted">
+        Acompanhe o estoque e o desempenho de vendas da sua loja.
+      </p>
+    </header>
+
     <StatsGrid
       :stats="inventoryStats"
       :revenue="salesRevenueDisplay"
       :revenue-comparison="salesRevenueComparison"
       :revenue-subtitle="salesRevenueSubtitle"
+      :revenue-error="salesSummaryError"
       :is-loading="productsLoading || isSalesSummaryLoading"
       @open-stock-alerts="isStockAlertDrawerOpen = true"
     />

@@ -37,6 +37,7 @@ import {
   validateStorefrontMediaFile,
 } from '@/utils/storefrontMedia';
 import { STOREFRONT_PALETTE_PRESETS } from '@/utils/storefrontPalettePresets';
+import { analyzeStorefrontLogo } from '@/utils/storefrontLogoPalette';
 import StorefrontLivePreview from './StorefrontLivePreview.vue';
 import HeroBannersSection from './storefront-appearance/HeroBannersSection.vue';
 import {
@@ -61,6 +62,7 @@ import {
   cloneDraft,
   describeFile,
   fixThemeContrast,
+  ensureWhiteTextContrast,
   type AppearanceDraft,
   type AppearanceSection,
   type BannerEditor,
@@ -80,6 +82,10 @@ const { appearance, isLoading, loadError, save } = useStorefrontAppearance(store
 const toast = useToast();
 
 const activeSection = ref<AppearanceSection>('identidade');
+const activeSectionIndex = computed(() => SECTIONS.findIndex(
+  (section) => section.value === activeSection.value,
+));
+const activeSectionLabel = computed(() => SECTIONS[activeSectionIndex.value]?.label ?? '');
 const previewMode = ref<PreviewMode>('desktop');
 const showAdvancedColors = ref(false);
 const isStorefrontLinkReady = computed(() => Boolean(selectedStore.value?.slug));
@@ -106,6 +112,7 @@ const faviconError = ref<string | null>(null);
 const heroBannerError = ref<string | null>(null);
 const saveError = ref<string | null>(null);
 const isSaving = ref(false);
+const isGeneratingLogoPalette = ref(false);
 
 const draft = ref<AppearanceDraft>(buildDraft(selectedStore.value, appearance.value));
 const savedDraft = ref<AppearanceDraft>(buildDraft(selectedStore.value, appearance.value));
@@ -285,6 +292,11 @@ function activateSection(section: AppearanceSection): void {
   activeSection.value = section;
 }
 
+function navigateSection(direction: -1 | 1): void {
+  const section = SECTIONS[activeSectionIndex.value + direction];
+  if (section) activateSection(section.value);
+}
+
 function handleStorefrontLinkClick(event: MouseEvent): void {
   if (!isStorefrontLinkReady.value) {
     event.preventDefault();
@@ -301,10 +313,40 @@ function fixContrastAutomatically(): void {
   toast.info('Cores ajustadas para melhorar o contraste.');
 }
 
-function generatePaletteFromPrimary(): void {
-  const generatedPalette = buildPaletteFromPrimary(draft.value.theme.primary);
-  draft.value.theme = generatedPalette.theme;
-  draft.value.secondary_color = generatedPalette.secondaryColor;
+async function generatePaletteFromLogo(): Promise<void> {
+  const logoSource = logoPreviewUrl.value;
+  if (!logoSource) {
+    toast.warning('Adicione o logo da loja antes de gerar uma paleta.');
+    return;
+  }
+  if (isGeneratingLogoPalette.value) return;
+
+  isGeneratingLogoPalette.value = true;
+  try {
+    const analysis = await analyzeStorefrontLogo(logoSource);
+    if (logoSource !== logoPreviewUrl.value) {
+      toast.warning('O logo foi alterado durante a analise. Gere a paleta novamente.');
+      return;
+    }
+
+    const generatedPalette = buildPaletteFromPrimary(
+      analysis.isChromatic ? analysis.color : '#111827',
+    );
+    if (!analysis.isChromatic) {
+      generatedPalette.theme.primary = ensureWhiteTextContrast(analysis.color);
+    }
+
+    draft.value.theme = generatedPalette.theme;
+    draft.value.secondary_color = generatedPalette.secondaryColor;
+    toast.success('Paleta gerada com base no logo. Confira a previa antes de salvar.');
+  } catch (error: unknown) {
+    Logger.error('Storefront logo palette analysis failed', buildErrorContext(error as ApplicationError, {
+      storeId: selectedStore.value?.id,
+    }));
+    toast.error('Nao foi possivel analisar o logo. Reenvie a imagem ou escolha uma paleta manualmente.');
+  } finally {
+    isGeneratingLogoPalette.value = false;
+  }
 }
 
 function applyPendingFileObject(kind: UploadSurfaceKind, file: File): void {
@@ -878,11 +920,11 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
 
 <template>
   <section class="space-y-5">
-    <div class="rounded-lg border border-[#E5E7EB] bg-white p-4 shadow-card sm:p-5">
+    <div class="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-card sm:p-5">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div class="max-w-3xl">
           <p class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Editor da vitrine</p>
-          <h2 class="mt-1 text-2xl font-black tracking-normal text-[#05050A]">Personalize sua vitrine</h2>
+          <h2 class="mt-1 text-xl font-black tracking-normal text-[#05050A] sm:text-2xl">Personalize sua vitrine</h2>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-bip-muted">
             Deixe sua loja com a cara da sua marca. As alteracoes so ficam publicas depois que voce salvar.
           </p>
@@ -891,11 +933,11 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
           </p>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="grid gap-2 sm:flex sm:flex-wrap">
           <button
             type="button"
             data-cy="btn-restore-storefront-defaults"
-            class="inline-flex h-11 items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-4 text-[10px] font-black uppercase tracking-widest text-[#4B5563] transition hover:border-[#111827] hover:text-[#111827]"
+            class="inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#D1D5DB] bg-white px-4 text-xs font-semibold text-[#4B5563] transition hover:border-[#111827] hover:text-[#111827] sm:w-auto"
             @click="restoreDefaultAppearance"
           >
             Restaurar padrao
@@ -907,7 +949,7 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
             rel="noopener"
             :aria-disabled="!isStorefrontLinkReady"
             :tabindex="isStorefrontLinkReady ? 0 : -1"
-            class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[10px] font-black uppercase tracking-widest text-[#05050A] transition hover:border-[#111827] hover:text-[#111827] aria-disabled:cursor-not-allowed aria-disabled:bg-zinc-100 aria-disabled:text-bip-muted"
+            class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D1D5DB] bg-white px-4 text-xs font-semibold text-[#05050A] transition hover:border-[#111827] hover:text-[#111827] aria-disabled:cursor-not-allowed aria-disabled:bg-zinc-100 aria-disabled:text-bip-muted sm:w-auto"
             @click="handleStorefrontLinkClick"
           >
             <ArrowTopRightOnSquareIcon class="h-4 w-4" aria-hidden="true" />
@@ -936,7 +978,7 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
           </div>
         </div>
 
-        <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="mt-4 hidden gap-2 sm:grid sm:grid-cols-2 xl:grid-cols-4">
           <button
             v-for="step in setupSteps"
             :key="step.id"
@@ -953,21 +995,27 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
       </div>
     </div>
 
-    <nav role="tablist" aria-label="Secoes de aparencia" class="flex w-full gap-1 overflow-x-auto rounded-lg border border-[#E5E7EB] bg-white p-1 no-scrollbar">
-      <button
-        v-for="(section, index) in SECTIONS"
-        :key="section.value"
-        type="button"
-        :data-cy="`storefront-appearance-section-${section.value}`"
-        role="tab"
-        :aria-selected="activeSection === section.value"
-        class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-4 py-2 text-[11px] font-black uppercase tracking-widest transition-all duration-200"
-        :class="activeSection === section.value ? 'bg-[#05050A] text-white' : 'text-bip-muted hover:bg-zinc-50 hover:text-[#05050A]'"
-        @click="activeSection = section.value"
-      >
-        <span class="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[10px]">{{ index + 1 }}</span>
-        {{ section.label }}
-      </button>
+    <nav aria-label="Etapas da aparencia da vitrine" class="rounded-2xl border border-[#E5E7EB] bg-white p-2">
+      <div class="mb-2 flex items-center justify-between px-1 text-xs sm:hidden" aria-live="polite">
+        <span class="font-semibold text-bip-muted">Etapa {{ activeSectionIndex + 1 }} de {{ SECTIONS.length }}</span>
+        <span class="font-bold text-[#05050A]">{{ activeSectionLabel }}</span>
+      </div>
+      <ol class="flex w-full gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap">
+        <li v-for="(section, index) in SECTIONS" :key="section.value" class="shrink-0">
+          <button
+            type="button"
+            :data-cy="`storefront-appearance-section-${section.value}`"
+            :aria-current="activeSection === section.value ? 'step' : undefined"
+            :aria-label="`Etapa ${index + 1}: ${section.label}`"
+            class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition sm:px-4"
+            :class="activeSection === section.value ? 'border-[#05050A] bg-[#05050A] text-white shadow-sm' : 'border-transparent bg-[#F9FAFB] text-bip-muted hover:border-[#E5E7EB] hover:text-[#05050A]'"
+            @click="activateSection(section.value)"
+          >
+            <span class="flex h-6 w-6 items-center justify-center rounded-full border border-current text-[10px]">{{ index + 1 }}</span>
+            {{ section.label }}
+          </button>
+        </li>
+      </ol>
     </nav>
 
     <p v-if="loadError" data-cy="storefront-appearance-load-error" class="mt-4 text-xs font-semibold text-[#111827]">{{ loadError }}</p>
@@ -1072,18 +1120,23 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h3 class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Cores da marca</h3>
-                <p class="mt-1 text-xs leading-5 text-bip-muted">Comece pela cor principal. O preview muda na hora.</p>
+                <p class="mt-1 text-xs leading-5 text-bip-muted">Gere uma paleta a partir da logo e confira o resultado na previa antes de salvar.</p>
               </div>
               <button
                 type="button"
                 data-cy="btn-generate-storefront-palette"
-                class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#D1D5DB] bg-white px-3 text-[10px] font-black uppercase tracking-widest text-[#05050A] transition hover:border-[#111827] hover:text-[#111827]"
-                @click="generatePaletteFromPrimary"
+                :disabled="isGeneratingLogoPalette"
+                class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#D1D5DB] bg-white px-3 text-xs font-semibold text-[#05050A] transition hover:border-[#111827] hover:text-[#111827] disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+                @click="generatePaletteFromLogo"
               >
-                <SparklesIcon class="h-4 w-4" aria-hidden="true" />
-                Gerar combinacao
+                <SparklesIcon v-if="!isGeneratingLogoPalette" class="h-4 w-4" aria-hidden="true" />
+                <span v-else class="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />
+                {{ isGeneratingLogoPalette ? 'Analisando logo...' : 'Gerar tema pela logo' }}
               </button>
             </div>
+            <p class="mt-2 text-[11px] leading-5 text-bip-muted">
+              A analise acontece neste navegador. As cores ficam em rascunho ate voce salvar.
+            </p>
 
             <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               <button
@@ -1596,10 +1649,32 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
           </button>
         </section>
 
-        <section v-show="activeSection === 'preview'" class="rounded-lg border border-[#E5E7EB] bg-white p-4 xl:hidden">
-          <h3 class="text-[10px] font-black uppercase tracking-widest text-bip-muted">Preview ao vivo</h3>
-          <p class="mt-1 text-xs text-bip-muted">O preview tambem fica fixo ao lado no desktop.</p>
+        <section v-show="activeSection === 'preview'" data-cy="storefront-live-preview-step" class="rounded-2xl border border-[#E5E7EB] bg-white p-4 xl:hidden">
+          <h3 class="text-sm font-bold text-[#05050A]">Preview da sua vitrine</h3>
+          <p class="mt-1 text-xs leading-5 text-bip-muted">Confira como as alteracoes aparecem antes de salvar.</p>
         </section>
+
+        <nav data-cy="storefront-appearance-step-navigation" aria-label="Navegacao entre etapas" class="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-3">
+          <button
+            type="button"
+            data-cy="storefront-appearance-previous-step"
+            :disabled="activeSectionIndex === 0"
+            class="inline-flex h-11 items-center justify-center rounded-xl border border-[#D1D5DB] bg-white px-4 text-xs font-semibold text-[#4B5563] transition hover:border-[#111827] hover:text-[#05050A] disabled:cursor-not-allowed disabled:opacity-40"
+            @click="navigateSection(-1)"
+          >
+            Anterior
+          </button>
+          <span class="text-xs font-semibold text-bip-muted">{{ activeSectionIndex + 1 }} / {{ SECTIONS.length }}</span>
+          <button
+            type="button"
+            data-cy="storefront-appearance-next-step"
+            :disabled="activeSectionIndex === SECTIONS.length - 1"
+            class="inline-flex h-11 items-center justify-center rounded-xl bg-[#05050A] px-4 text-xs font-semibold text-white transition hover:bg-[#111827] disabled:cursor-not-allowed disabled:opacity-40"
+            @click="navigateSection(1)"
+          >
+            {{ activeSectionIndex === SECTIONS.length - 2 ? 'Ver preview' : 'Proxima etapa' }}
+          </button>
+        </nav>
 
         <p v-if="saveError" class="text-xs font-semibold text-[#111827]">{{ saveError }}</p>
 
@@ -1617,6 +1692,7 @@ function statusLabel(statusValue: StorefrontBannerStatus | 'draft'): string {
       </div>
 
       <StorefrontLivePreview
+        :class="activeSection === 'preview' ? 'block' : 'hidden xl:block'"
         :mode="previewMode"
         :draft="draft"
         :preview-style="previewStyle"

@@ -5,6 +5,7 @@ import DashboardOverviewView from '../DashboardOverviewView.vue'
 import { useProducts } from '@/composables/useProducts'
 import { useCurrentStore } from '@/composables/useCurrentStore'
 import { salesService } from '@/services/sales.service'
+import SalesAnalyticsSection from '@/components/dashboard/stats/SalesAnalyticsSection.vue'
 
 vi.mock('@/composables/useProducts', () => ({ useProducts: vi.fn() }))
 vi.mock('@/composables/useCurrentStore', () => ({ useCurrentStore: vi.fn() }))
@@ -16,6 +17,8 @@ vi.mock('@/services/sales.service', () => ({
     customers: vi.fn(),
   },
 }))
+
+let selectedStore = ref<{ slug: string } | null>(null)
 
 const mountOverview = () =>
   mount(DashboardOverviewView, {
@@ -30,6 +33,7 @@ const mountOverview = () =>
 describe('DashboardOverviewView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    selectedStore = ref({ slug: 'store-a' })
     vi.mocked(useProducts).mockReturnValue({
       loading: ref(false),
       inventoryStats: ref({ totalItems: 10, lowStockCount: 1 }),
@@ -37,7 +41,24 @@ describe('DashboardOverviewView', () => {
       lowStockProducts: ref([]),
       fetchData: vi.fn(),
     } as any)
-    vi.mocked(useCurrentStore).mockReturnValue({ selectedStore: ref(null) } as any)
+    vi.mocked(useCurrentStore).mockReturnValue({ selectedStore } as any)
+  })
+
+  it('shows an explicit unavailable state when sales summary fails', async () => {
+    vi.mocked(salesService.summary).mockRejectedValue(new Error('network down'))
+    vi.mocked(salesService.timeseries).mockResolvedValue([])
+    vi.mocked(salesService.breakdown).mockResolvedValue({
+      period: '30d', top_products: [], by_payment_method: [], by_status: [], by_region: [], by_channel: [],
+    })
+    vi.mocked(salesService.customers).mockResolvedValue({
+      period: '30d', new_customers: 0, returning_customers: 0, bot_conversations_count: 0, bot_converted_count: 0, bot_conversion_rate: null,
+    })
+
+    const wrapper = mountOverview()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Nao foi possivel carregar os indicadores de vendas agora.')
+    expect(wrapper.text()).toContain('—')
   })
 
   it('shows an error banner when the analytics request fails', async () => {
@@ -67,6 +88,41 @@ describe('DashboardOverviewView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Nao foi possivel carregar a analise de vendas agora.')
+  })
+
+  it('does not request analytics with an incomplete custom range after switching stores', async () => {
+    vi.mocked(salesService.summary).mockResolvedValue({
+      period: '30d',
+      revenue_total: '0.00',
+      orders_count: 0,
+      average_ticket: '0.00',
+      comparison_previous_period: null,
+      comparison_same_period_last_year: null,
+      paid_revenue_total: '0.00',
+      paid_orders_count: 0,
+      pending_payment_total: '0.00',
+      pending_payment_count: 0,
+      refund_pending_total: '0.00',
+      refund_pending_count: 0,
+    })
+    vi.mocked(salesService.timeseries).mockResolvedValue([])
+    vi.mocked(salesService.breakdown).mockResolvedValue({
+      period: '30d', top_products: [], by_payment_method: [], by_status: [], by_region: [], by_channel: [],
+    })
+    vi.mocked(salesService.customers).mockResolvedValue({
+      period: '30d', new_customers: 0, returning_customers: 0, bot_conversations_count: 0, bot_converted_count: 0, bot_conversion_rate: null,
+    })
+
+    const wrapper = mountOverview()
+    await flushPromises()
+    wrapper.findComponent(SalesAnalyticsSection).vm.$emit('update:period', 'custom')
+    await flushPromises()
+    vi.mocked(salesService.timeseries).mockClear()
+
+    selectedStore.value = { slug: 'store-b' }
+    await flushPromises()
+
+    expect(salesService.timeseries).not.toHaveBeenCalled()
   })
 
   it('renders the sales volume plus the confirmed / pending money split', async () => {

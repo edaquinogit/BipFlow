@@ -7,6 +7,7 @@ import { useToast } from '@/composables/useToast';
 import { authService } from '@/services/auth.service';
 
 import DashboardHeader from '@/components/dashboard/layout/DashboardHeader.vue';
+import DashboardSidebar from '@/components/dashboard/layout/DashboardSidebar.vue';
 
 const {
   stores,
@@ -52,7 +53,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#FAFAFA] text-[#05050A] selection:bg-[#F3F4F6] font-sans antialiased" data-cy="dashboard-view">
+  <div class="min-h-screen bg-bip-soft font-sans text-bip-black antialiased selection:bg-bip-blush" data-cy="dashboard-view">
     <DashboardHeader
       :user-name="currentUserName"
       :stores="stores"
@@ -64,18 +65,31 @@ onMounted(async () => {
       @logout="handleLogout"
     />
 
+    <div class="mx-auto flex max-w-[1600px]">
+      <DashboardSidebar
+        :stores="stores"
+        :selected-store="selectedStore"
+        :is-store-loading="isCurrentStoreLoading"
+        @select-store="handleSelectStore"
+      />
 
-    <div
-      v-if="currentStoreError"
-      class="mx-auto mt-6 max-w-7xl px-6"
-    >
-      <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-        {{ currentStoreError }}
+      <div class="min-w-0 flex-1">
+        <div
+          v-if="currentStoreError"
+          class="mx-auto mt-5 w-full max-w-7xl px-4 sm:px-6 lg:px-8"
+        >
+          <div class="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-sm font-semibold text-warning">
+            {{ currentStoreError }}
+          </div>
+        </div>
+
+        <main
+          v-if="isDashboardScopeReady"
+          class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        >
+          <RouterView />
+        </main>
       </div>
     </div>
-
-    <main v-if="isDashboardScopeReady" class="max-w-7xl mx-auto px-6 py-12">
-      <RouterView />
-    </main>
   </div>
 </template>

@@ -9,7 +9,9 @@ import { categoryService } from '@/services/category.service'
 import productService from '@/services/product.service'
 import { storeService } from '@/services/store.service'
 import { storefrontAppearanceService } from '@/services/storefront-appearance.service'
+import { analyzeStorefrontLogo } from '@/utils/storefrontLogoPalette'
 import type { Store, StorefrontAppearance, StorefrontBanner } from '@/types/store'
+import { buildPaletteFromPrimary } from '../storefrontAppearanceEditor'
 
 vi.mock('@/composables/useCurrentStore', () => ({ useCurrentStore: vi.fn() }))
 vi.mock('@/composables/useToast', () => ({ useToast: vi.fn() }))
@@ -48,6 +50,9 @@ vi.mock('@/services/logger', () => ({
     info: vi.fn(),
     debug: vi.fn(),
   },
+}))
+vi.mock('@/utils/storefrontLogoPalette', () => ({
+  analyzeStorefrontLogo: vi.fn(),
 }))
 
 function createDeferred<T>() {
@@ -182,6 +187,10 @@ describe('StorefrontAppearanceTab', () => {
     fetchCurrentStore.mockClear()
     mockCurrentStore()
     vi.mocked(useToast).mockReturnValue(toastState as any)
+    vi.mocked(analyzeStorefrontLogo).mockResolvedValue({
+      color: '#DC143C',
+      isChromatic: true,
+    })
     vi.mocked(storefrontAppearanceService.get).mockResolvedValue(buildAppearance())
     vi.mocked(storefrontAppearanceService.update).mockImplementation((payload) => (
       Promise.resolve(buildAppearance(payload))
@@ -315,6 +324,28 @@ describe('StorefrontAppearanceTab', () => {
     expect(wrapper.text()).toContain('Escolher cores')
   })
 
+  it('guides through appearance steps and opens the live preview on its step', async () => {
+    const wrapper = mount(StorefrontAppearanceTab)
+    await flushPromises()
+
+    expect(wrapper.find('[data-cy="storefront-live-preview"]').classes()).toContain('hidden')
+
+    const nextStepButton = wrapper.find('[data-cy="storefront-appearance-next-step"]')
+    await nextStepButton.trigger('click')
+    expect(wrapper.find('[data-cy="storefront-appearance-section-banner"]').attributes('aria-current')).toBe('step')
+
+    await wrapper.find('[data-cy="storefront-appearance-previous-step"]').trigger('click')
+    expect(wrapper.find('[data-cy="storefront-appearance-section-identidade"]').attributes('aria-current')).toBe('step')
+
+    for (let step = 0; step < 4; step += 1) {
+      await nextStepButton.trigger('click')
+    }
+
+    expect(wrapper.find('[data-cy="storefront-appearance-section-preview"]').attributes('aria-current')).toBe('step')
+    expect(wrapper.find('[data-cy="storefront-live-preview-step"]').isVisible()).toBe(true)
+    expect(wrapper.find('[data-cy="storefront-live-preview"]').classes()).toContain('block')
+  })
+
   it('saves identity colors through the allowed store and appearance payloads', async () => {
     const wrapper = mount(StorefrontAppearanceTab)
     await flushPromises()
@@ -359,6 +390,53 @@ describe('StorefrontAppearanceTab', () => {
     expect(storefrontAppearanceService.update).toHaveBeenCalledWith({
       secondary_color: '#38BDF8',
     })
+  })
+
+  it('generates a harmonious palette from the selected store logo', async () => {
+    const wrapper = mount(StorefrontAppearanceTab)
+    await flushPromises()
+
+    await wrapper.find('[data-cy="btn-generate-storefront-palette"]').trigger('click')
+    await flushPromises()
+
+    const expectedPalette = buildPaletteFromPrimary('#DC143C')
+    expect(analyzeStorefrontLogo).toHaveBeenCalledWith('https://example.com/logo-a.png')
+    expect((wrapper.find('[data-cy="storefront-theme-primary"]').element as HTMLInputElement).value)
+      .toBe(expectedPalette.theme.primary)
+    expect((wrapper.find('[data-cy="storefront-theme-accent"]').element as HTMLInputElement).value)
+      .toBe(expectedPalette.theme.accent)
+    expect((wrapper.find('[data-cy="storefront-secondary-color"]').element as HTMLInputElement).value)
+      .toBe(expectedPalette.secondaryColor)
+    expect(toastState.success).toHaveBeenCalledWith(
+      'Paleta gerada com base no logo. Confira a previa antes de salvar.',
+    )
+  })
+
+  it('explains that a logo is required before generating a palette', async () => {
+    mockCurrentStore(buildStore({ logo_url: '' }))
+    const wrapper = mount(StorefrontAppearanceTab)
+    await flushPromises()
+
+    await wrapper.find('[data-cy="btn-generate-storefront-palette"]').trigger('click')
+
+    expect(analyzeStorefrontLogo).not.toHaveBeenCalled()
+    expect(toastState.warning).toHaveBeenCalledWith(
+      'Adicione o logo da loja antes de gerar uma paleta.',
+    )
+  })
+
+  it('shows an error when the logo cannot be analyzed', async () => {
+    vi.mocked(analyzeStorefrontLogo).mockRejectedValueOnce(new Error('Image is not readable'))
+    const wrapper = mount(StorefrontAppearanceTab)
+    await flushPromises()
+
+    await wrapper.find('[data-cy="btn-generate-storefront-palette"]').trigger('click')
+    await flushPromises()
+
+    expect(toastState.error).toHaveBeenCalledWith(
+      'Nao foi possivel analisar o logo. Reenvie a imagem ou escolha uma paleta manualmente.',
+    )
+    expect(wrapper.find('[data-cy="btn-generate-storefront-palette"]').attributes('disabled')).toBeUndefined()
   })
 
   it('warns about low contrast and can fix the palette locally', async () => {
@@ -516,6 +594,7 @@ describe('StorefrontAppearanceTab', () => {
     const wrapper = mount(StorefrontAppearanceTab)
     await flushPromises()
 
+    await wrapper.find('[data-cy="storefront-appearance-section-preview"]').trigger('click')
     await wrapper.find('[data-cy="storefront-preview-mobile"]').trigger('click')
 
     expect(wrapper.find('[data-cy="storefront-preview-mobile"]').classes()).toContain('bg-white')

@@ -27,8 +27,8 @@ const progressFor = (revenue: string): number => {
   <Card aria-label="Vendas por regiao de entrega">
     <div class="flex items-center justify-between gap-4">
       <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.4em] text-bip-muted">Onde vendem</p>
-        <h3 class="mt-2 text-lg font-black italic tracking-tighter text-[#05050A]">Por regiao</h3>
+        <p class="text-xs font-bold uppercase tracking-[0.12em] text-bip-muted">Onde vendem</p>
+        <h3 class="mt-1 text-lg font-black italic tracking-tighter text-[#05050A]">Por regiao</h3>
       </div>
       <MapPinIcon class="h-6 w-6 text-emerald-600" />
     </div>

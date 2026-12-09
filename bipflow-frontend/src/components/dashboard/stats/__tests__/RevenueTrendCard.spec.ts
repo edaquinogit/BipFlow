@@ -28,6 +28,21 @@ describe('RevenueTrendCard', () => {
     expect(wrapper.text()).toContain('Nenhuma venda registrada neste periodo')
   })
 
+  it('shows the empty state when the period has dated points but no orders', () => {
+    const wrapper = mountCard({
+      points: [
+        { date: '2026-06-01', revenue: '0.00', orders_count: 0 },
+        { date: '2026-06-02', revenue: '0.00', orders_count: 0 },
+      ],
+      ordersCount: 0,
+      averageTicket: '0.00',
+      isLoading: false,
+    })
+
+    expect(wrapper.text()).toContain('Nenhuma venda registrada neste periodo')
+    expect(wrapper.find('[role="img"]').exists()).toBe(false)
+  })
+
   it('renders the orders count and the formatted average ticket', () => {
     const wrapper = mountCard({
       points: [{ date: '2026-06-01', revenue: '50.00', orders_count: 1 }],

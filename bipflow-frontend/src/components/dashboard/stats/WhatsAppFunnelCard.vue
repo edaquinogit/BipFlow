@@ -56,8 +56,8 @@ const formattedTimeToClose = computed(() => {
   <Card aria-label="Funil de conversao do WhatsApp">
     <div class="flex items-center justify-between gap-4">
       <div>
-        <p class="text-[10px] font-black uppercase tracking-[0.4em] text-bip-muted">Funil WhatsApp</p>
-        <h3 class="mt-2 text-lg font-black italic tracking-tighter text-[#05050A]">Conversao em conversas</h3>
+        <p class="text-xs font-bold uppercase tracking-[0.12em] text-bip-muted">Funil WhatsApp</p>
+        <h3 class="mt-1 text-lg font-black italic tracking-tighter text-[#05050A]">Conversao em conversas</h3>
       </div>
       <ChatBubbleLeftRightIcon class="h-6 w-6 text-cyan-600" />
     </div>
@@ -69,8 +69,8 @@ const formattedTimeToClose = computed(() => {
     </div>
 
     <div v-else class="mt-6 space-y-6">
-      <div class="rounded-3xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
-        <p class="text-[10px] font-black uppercase tracking-[0.3em] text-bip-muted">Taxa de conversão WhatsApp → pedido</p>
+      <div class="rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Taxa de conversão WhatsApp → pedido</p>
         <p class="mt-3 text-3xl font-black text-[#05050A]">{{ conversationConversionLabel }}</p>
         <p class="mt-2 text-[11px] font-bold uppercase tracking-widest text-bip-muted">
           {{ convertedCount }} pedidos de {{ interactionsCount }} interações
@@ -78,8 +78,8 @@ const formattedTimeToClose = computed(() => {
       </div>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div class="rounded-3xl border border-[#E5E7EB] bg-white p-4">
-          <p class="text-[10px] font-black uppercase tracking-[0.3em] text-bip-muted">{{ interactionLabel }}</p>
+        <div class="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">{{ interactionLabel }}</p>
           <p class="mt-3 text-2xl font-black text-[#05050A]">{{ interactionsCount }}</p>
           <div class="mt-2 h-2 rounded-full bg-zinc-100">
             <div
@@ -89,21 +89,21 @@ const formattedTimeToClose = computed(() => {
           </div>
         </div>
 
-        <div class="rounded-3xl border border-[#E5E7EB] bg-white p-4">
-          <p class="text-[10px] font-black uppercase tracking-[0.3em] text-bip-muted">Pedidos via WhatsApp</p>
+        <div class="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Pedidos via WhatsApp</p>
           <p class="mt-3 text-2xl font-black text-[#05050A]">{{ convertedCount }}</p>
           <p class="mt-1 text-[11px] font-bold uppercase tracking-widest text-bip-muted">
             de {{ interactionsCount }} interações
           </p>
         </div>
 
-        <div class="rounded-3xl border border-[#E5E7EB] bg-white p-4">
-          <p class="text-[10px] font-black uppercase tracking-[0.3em] text-bip-muted">Tempo médio de fechamento</p>
+        <div class="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Tempo médio de fechamento</p>
           <p class="mt-3 text-2xl font-black text-[#05050A]">{{ formattedTimeToClose }}</p>
         </div>
 
-        <div class="rounded-3xl border border-[#E5E7EB] bg-white p-4">
-          <p class="text-[10px] font-black uppercase tracking-[0.3em] text-bip-muted">Clientes recorrentes</p>
+        <div class="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-bip-muted">Clientes recorrentes</p>
           <p class="mt-3 text-2xl font-black text-[#05050A]">{{ returningShare }}%</p>
           <p class="mt-1 text-[11px] font-bold uppercase tracking-widest text-bip-muted">
             {{ props.insights?.returning_customers ?? 0 }} recorrentes

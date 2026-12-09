@@ -34,22 +34,22 @@ const colorMap = {
     :type="clickable ? 'button' : undefined"
     :role="clickable ? undefined : 'group'"
     :aria-label="`${label}: ${value}`"
-    class="group relative overflow-hidden bg-white border border-bip-line p-5 rounded-card text-left transition-all duration-500 hover:border-bip-rose/30 hover:shadow-card-hover"
-    :class="clickable ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bip-blush focus-visible:ring-offset-2' : ''"
+    class="group relative min-h-32 overflow-hidden rounded-2xl border border-bip-line bg-white p-4 text-left shadow-sm transition-colors hover:border-bip-rose/30 hover:shadow-card-hover"
+    :class="clickable ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bip-black focus-visible:ring-offset-2' : ''"
     @click="clickable && emit('click')"
   >
-    <div class="absolute -right-10 -top-10 w-32 h-32 bg-bip-rose/[0.06] blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
+    <div class="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-bip-rose/[0.06] opacity-0 blur-3xl transition-opacity duration-700 group-hover:opacity-100"></div>
 
-    <div class="flex items-center gap-3 relative z-10">
-      <div :class="['p-3 rounded-xl border transition-all duration-500 group-hover:scale-110 shadow-sm', colorMap[props.color]]">
+    <div class="relative z-10 flex items-center gap-3">
+      <div :class="['rounded-xl border p-2.5 shadow-sm', colorMap[props.color]]">
         <component :is="icon" class="w-5 h-5" aria-hidden="true" />
       </div>
 
-      <p class="text-2xs font-black text-bip-muted uppercase tracking-[0.3em]">{{ label }}</p>
+      <p class="text-xs font-bold uppercase tracking-[0.08em] text-bip-muted">{{ label }}</p>
     </div>
 
-    <h3 class="relative z-10 mt-3 text-4xl font-black text-bip-black tracking-tighter italic transition-all duration-500 group-hover:translate-x-1">
+    <span class="relative z-10 mt-2 block text-3xl font-black italic tracking-tighter text-bip-black">
       {{ value }}
-    </h3>
+    </span>
   </component>
 </template>
