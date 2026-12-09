@@ -12,6 +12,7 @@
 export interface ReceiptLineItem {
   product_id: number | null
   product_name: string
+  variant_name?: string
   quantity: number
   unit_price: string
   line_total: string
@@ -20,8 +21,12 @@ export interface ReceiptLineItem {
 export interface ReceiptData {
   order_reference: string
   items: ReceiptLineItem[]
+  subtotal?: string
+  delivery_fee?: string
   total: string
   payment_method: string
   created_at: string
+  customer_name?: string
+  customer_phone?: string
   customer_email?: string
 }

@@ -47,6 +47,25 @@ describe("buildReceiptPdf", () => {
     const doc = buildReceiptPdf(buildSale(), buildStore({ receipt_paper_format: "a4" }));
 
     expect(doc.internal.pageSize.getWidth()).toBeCloseTo(210, 0);
+    expect(doc.internal.pageSize.getHeight()).toBeCloseTo(297, 0);
+  });
+
+  it("uses standard A4 pages and repeats the layout for long receipts", () => {
+    const items = Array.from({ length: 45 }, (_, index) => ({
+      product_id: index,
+      product_name: `Produto ${index + 1}`,
+      quantity: 1,
+      unit_price: "10.00",
+      line_total: "10.00",
+    }));
+
+    const doc = buildReceiptPdf(
+      buildSale({ items, subtotal: "450.00", total: "450.00" }),
+      buildStore({ receipt_paper_format: "a4" }),
+    );
+
+    expect(doc.internal.pageSize.getHeight()).toBeCloseTo(297, 0);
+    expect(doc.getNumberOfPages()).toBeGreaterThan(1);
   });
 
   it("does not throw when the store has no exchange policy configured", () => {
