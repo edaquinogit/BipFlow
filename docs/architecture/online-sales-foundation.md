@@ -6,9 +6,11 @@ pagamentos aceita e o **pedido mínimo**; move a autoridade dessas regras
 para o backend no checkout; e adiciona um **ciclo de vida de pagamento** ao
 pedido para distinguir "pedido criado" de "dinheiro recebido".
 
-Este ciclo **não** integra gateway, PIX automático, webhook, frete,
-etiqueta ou NFC-e. Nenhum botão simula pagamento ou reembolso. O fluxo
-WhatsApp continua igual; pedidos virtuais nascem com pagamento pendente.
+O fluxo WhatsApp continua igual; pedidos virtuais nascem com pagamento
+pendente. A etapa de OAuth Mercado Pago descrita abaixo permite vincular a
+conta recebedora da loja, mas ainda **não** cria cobranças, confirma
+pagamentos, executa reembolsos, recebe webhooks, integra frete, etiqueta ou
+NFC-e. Nenhum botão simula pagamento ou reembolso.
 
 ## Estado anterior
 
@@ -236,12 +238,39 @@ Ver `docs/api/reference.md` para a tabela completa. Resumo:
 - Nenhum dado de instrumento de pagamento é armazenado.
 - Nenhum gateway fictício, nenhum botão que aparente mover dinheiro.
 
+## Vinculação da conta Mercado Pago
+
+A conexão usa OAuth Authorization Code com PKCE por loja. O início está
+disponível somente para o owner da loja ou staff da plataforma; managers
+podem consultar o status, mas não redirecionar os recebimentos. O callback
+consome um `state` aleatório de uso único, armazenado como digest e válido por
+10 minutos. O verifier PKCE e os tokens do vendedor são criptografados com o
+mecanismo de `TOTP_ENCRYPTION_KEY` (ou a chave derivada de
+`DJANGO_SECRET_KEY` quando ela não está configurada). A rotação dessa chave
+sem recriptografar os dados tornará os tokens existentes ilegíveis.
+
+Configuração opcional: `MERCADOPAGO_CLIENT_ID`,
+`MERCADOPAGO_CLIENT_SECRET` e `MERCADOPAGO_REDIRECT_URI`. Sem os três valores,
+o status informa que a integração não está configurada e o início OAuth
+permanece indisponível. O status e o callback nunca devolvem tokens. Testes
+usam cliente/provedor simulado; nenhuma chamada de pagamento é feita.
+
+Rotas:
+
+- `GET /api/v1/store/current/mercadopago-connection/` — status seguro para
+  membros da loja.
+- `POST /api/v1/store/current/mercadopago-connection/` — cria a URL de
+  autorização para owner/staff.
+- `GET /api/v1/payments/mercadopago/callback/` — callback público OAuth,
+  redireciona à tela de configurações com resultado fixo.
+
 ## Migrations / backfill
 
 | Migration | Conteúdo |
 | --- | --- |
 | `0050_store_commerce_settings` | cria `StoreCommerceSettings` + `CheckConstraint`s + RunPython: uma linha default por `Store` |
 | `0051_saleorder_payment_lifecycle` | adiciona `payment_status`/`paid_at`/`refunded_at`/`payment_reference` + cria `PaymentStatusEvent` + RunPython: cancelados → `cancelled`, resto → `pending` |
+| `0052_mercadopagoconnection_mercadopagooauthstate` | armazena tokens criptografados por loja e state/verifier temporário OAuth |
 
 Ambas verificadas em banco novo e sobre dados preexistentes (forward,
 reverse, forward de novo).
@@ -257,15 +286,15 @@ reverse, forward de novo).
 
 ## Próximos ciclos (não implementados agora)
 
-1. Escolha do **gateway de pagamento** (Mercado Pago / Stripe / Pagar.me…).
-2. **Payment Intent** + checkout online (cobrança dentro do produto).
-3. **Webhook** assinado e idempotente do provedor → transição `system`.
-4. Expiração de cobrança / reserva de estoque com TTL.
-5. Integração de **frete** e geração de **etiqueta** (Correios / Melhor
+1. **Checkout Pro Orders** — criar cobrança por pedido usando a conta
+   Mercado Pago conectada.
+2. **Webhook** assinado e idempotente do provedor → transição `system`.
+3. Expiração de cobrança / reserva de estoque com TTL.
+4. Integração de **frete** e geração de **etiqueta** (Correios / Melhor
    Envio).
-6. **Fundação fiscal** (`StoreFiscalProfile`, ver
+5. **Fundação fiscal** (`StoreFiscalProfile`, ver
    `pedidos-nf-envio-evolution.md`).
-7. **NFC-e** via provedor.
+6. **NFC-e** via provedor.
 
 A documentação não afirma que o Bip Flow processa pagamento, reembolsa,
 emite etiqueta ou NFC-e — porque não faz.

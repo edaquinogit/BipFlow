@@ -2221,6 +2221,64 @@ class PaymentStatusEvent(models.Model):
         return f"{self.order_id}: {self.previous_status} -> {self.new_status}"
 
 
+class MercadoPagoConnection(models.Model):
+    """Encrypted Mercado Pago OAuth credentials for one merchant store."""
+
+    store = models.OneToOneField(
+        Store,
+        on_delete=models.CASCADE,
+        related_name="mercadopago_connection",
+    )
+    encrypted_access_token = models.BinaryField()
+    encrypted_refresh_token = models.BinaryField()
+    provider_user_id = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    connected_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def set_tokens(self, *, access_token: str, refresh_token: str) -> None:
+        if not access_token or not refresh_token:
+            raise ValueError("Mercado Pago access and refresh tokens are required.")
+        self.encrypted_access_token = encrypt_secret(access_token)
+        self.encrypted_refresh_token = encrypt_secret(refresh_token)
+
+    def get_access_token(self) -> str:
+        return decrypt_secret(bytes(self.encrypted_access_token))
+
+    def get_refresh_token(self) -> str:
+        return decrypt_secret(bytes(self.encrypted_refresh_token))
+
+    def __str__(self) -> str:
+        return f"Mercado Pago connection for store {self.store_id}"
+
+
+class MercadoPagoOAuthState(models.Model):
+    """Short-lived, single-use OAuth state and encrypted PKCE verifier."""
+
+    store = models.ForeignKey(
+        Store,
+        on_delete=models.CASCADE,
+        related_name="mercadopago_oauth_states",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mercadopago_oauth_states",
+    )
+    state_digest = models.CharField(max_length=64, unique=True)
+    encrypted_code_verifier = models.BinaryField()
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def set_code_verifier(self, code_verifier: str) -> None:
+        if not code_verifier:
+            raise ValueError("Mercado Pago OAuth code verifier is required.")
+        self.encrypted_code_verifier = encrypt_secret(code_verifier)
+
+    def get_code_verifier(self) -> str:
+        return decrypt_secret(bytes(self.encrypted_code_verifier))
+
+
 class StockMovement(models.Model):
     """Append-only audit trail for every `Product.stock_quantity` change.
 

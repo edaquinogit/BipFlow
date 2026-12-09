@@ -486,6 +486,25 @@ Defaults preservam o comportamento anterior (tudo habilitado, sem minimo).
 Uma loja criada pelo onboarding ja recebe a linha; lojas antigas usam
 `get_for_store()` sob demanda.
 
+## Conexao Mercado Pago
+
+Vinculacao OAuth da conta recebedora por loja (nao cria cobranças).
+
+```http
+GET /api/v1/store/current/mercadopago-connection/
+POST /api/v1/store/current/mercadopago-connection/
+GET /api/v1/payments/mercadopago/callback/?code={code}&state={state}
+```
+
+O status exige autenticacao e membership na loja. A iniciacao exige owner
+da loja (ou staff) e retorna `authorization_url` e `expires_in`; managers
+nao podem iniciar a autorizacao. O callback e publico, mas valida e consome
+o `state` de uso unico antes de trocar o codigo. Ele redireciona para
+`/dashboard/configuracoes` com um resultado fixo; nunca retorna tokens.
+Configure `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` e
+`MERCADOPAGO_REDIRECT_URI` para habilitar a iniciacao. Sem essas variaveis,
+a conexao permanece desativada.
+
 ## Perfil De Cliente
 
 ```http

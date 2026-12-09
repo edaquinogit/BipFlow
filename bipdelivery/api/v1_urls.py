@@ -13,6 +13,8 @@ from .views import (
     CustomerProfileView,
     DeliveryRegionViewSet,
     MerchantProfileView,
+    MercadoPagoConnectionView,
+    MercadoPagoOAuthCallbackView,
     MyStoreDetailView,
     MyStoresView,
     ProductViewSet,
@@ -49,6 +51,11 @@ urlpatterns = [
     # Injeta todas as rotas geradas pelo roteador
     path("bot/messages/", BotMessageView.as_view(), name="bot-message"),
     path("checkout/whatsapp/", CheckoutWhatsAppView.as_view(), name="checkout-whatsapp"),
+    path(
+        "payments/mercadopago/callback/",
+        MercadoPagoOAuthCallbackView.as_view(),
+        name="mercadopago-oauth-callback",
+    ),
     path("feedback/", CustomerFeedbackCreateView.as_view(), name="customer-feedback-create"),
     path("customers/me/", CustomerProfileView.as_view(), name="customer-profile-me"),
     path("pdv/sales/", PdvSaleView.as_view(), name="pdv-sale"),
@@ -67,6 +74,11 @@ urlpatterns = [
         "store/current/commerce-settings/",
         StoreCommerceSettingsView.as_view(),
         name="store-current-commerce-settings",
+    ),
+    path(
+        "store/current/mercadopago-connection/",
+        MercadoPagoConnectionView.as_view(),
+        name="store-current-mercadopago-connection",
     ),
     path(
         "store/current/appearance/",
